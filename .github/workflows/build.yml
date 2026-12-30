@@ -6,7 +6,7 @@ name: Build
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -55,6 +55,12 @@ jobs:
         with:
           name: pictures
           path: ${{ runner.temp }}/pictures/
+
+      - name: TEMP pictures in the log
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($n in 'fenetre-fr-150','travail-fr-150','menu','menu-installer','fenetre-fr-100') { "PIC $n " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\pictures\$n.png")) }
 
       - name: Smoke test (install, start, uninstall)
         shell: pwsh

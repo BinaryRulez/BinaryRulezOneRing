@@ -47,6 +47,7 @@ namespace BinaryRulezOneRing.Tests
             _output.WriteLine("Removed in " + clock.Elapsed);
             foreach (var a in ring.Apps.Where(a => a.Error != null)) _output.WriteLine(a.App.Id + ": " + a.Error);
             Assert.All(ring.Apps, a => Assert.Null(a.Installed));
+            Assert.Empty(ring.Apps.Where(a => Directory.Exists(a.App.InstalledFolder)).Select(a => a.App.Id));
             Assert.Empty(stopped);
         }
     }

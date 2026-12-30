@@ -58,7 +58,7 @@ namespace BinaryRulezOneRing
                 {
                     using (EventWaitHandle exitEvent = SingleInstance.CreateEvent(AppInfo.ExitEventName))
                     using (EventWaitHandle showEvent = SingleInstance.CreateEvent(AppInfo.ShowEventName))
-                    using (var context = new TrayApplication(settings, exitEvent, showEvent))
+                    using (var context = new TrayApplication(settings, new Ring(new Computer(), Catalog.BuiltIn()), exitEvent, showEvent))
                     {
                         context.Start(openWindow: !startedAtLogon);
                         Application.Run(context);

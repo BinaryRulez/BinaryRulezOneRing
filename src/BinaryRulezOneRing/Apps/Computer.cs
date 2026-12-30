@@ -137,7 +137,8 @@ namespace BinaryRulezOneRing.Apps
 
         private static int Run(string exe, string arguments, int timeoutMs)
         {
-            using (var process = Process.Start(new ProcessStartInfo(exe, arguments ?? "") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }))
+            // Not started in its own folder: an app being uninstalled could then not delete it.
+            using (var process = Process.Start(new ProcessStartInfo(exe, arguments ?? "") { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() }))
             {
                 // Only the installer itself: the app that it starts stays open.
                 if (!process.WaitForExit(timeoutMs)) throw new TimeoutException(T("son installateur ne répond pas", "its installer does not answer"));

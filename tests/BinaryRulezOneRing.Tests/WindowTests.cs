@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using BinaryRulezOneRing.Apps;
+using BinaryRulezOneRing.Tray;
 using BinaryRulezOneRing.UI;
 using Xunit;
 
@@ -102,6 +103,36 @@ namespace BinaryRulezOneRing.Tests
             Wait(ring.Install(asked.Concat(ring.Outdated)));
             Assert.Equal("Tout est installé et à jour.", MainForm.Summary(ring));
             Photograph(window, "tout-installe");
+        });
+
+        [Fact]
+        public void The_menu_offers_the_same_actions() => InWindow((window, ring, computer) =>
+        {
+            window.Hide();
+            using (var exit = new EventWaitHandle(false, EventResetMode.AutoReset))
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset))
+            using (var tray = new TrayApplication(new Settings(), ring, exit, show))
+            {
+                tray.FillMenu();
+                var texts = tray.Menu.Items.Cast<ToolStripItem>().Select(i => i.Text).ToList();
+                Assert.Contains("Tout installer (8)", texts);
+                Assert.Contains("Tout mettre à jour (2)", texts);
+                var one = tray.Menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "Installer");
+                Assert.Equal(9, one.DropDownItems.Count); // the mouse too
+                string folder = Environment.GetEnvironmentVariable("ONERING_PICTURES");
+                if (string.IsNullOrEmpty(folder)) return;
+                Directory.CreateDirectory(folder);
+                tray.Menu.Show(new Point(20, 20));
+                one.ShowDropDown();
+                Application.DoEvents();
+                foreach (var menu in new[] { (Name: "menu", Strip: (ToolStripDropDown)tray.Menu), (Name: "menu-installer", Strip: one.DropDown) })
+                    using (var picture = new Bitmap(menu.Strip.Width, menu.Strip.Height))
+                    {
+                        menu.Strip.DrawToBitmap(picture, new Rectangle(Point.Empty, menu.Strip.Size));
+                        picture.Save(Path.Combine(folder, menu.Name + ".png"), ImageFormat.Png);
+                    }
+                tray.Menu.Close();
+            }
         });
 
         [Fact]

@@ -26,15 +26,16 @@ namespace BinaryRulezOneRing.Tray
         private readonly NotifyIcon _tray = new NotifyIcon();
         private readonly Icon _icon = Pictures.RingIcon(SystemInformation.SmallIconSize.Width);
         private readonly Timer _timer = new Timer { Interval = 200 };
-        private readonly Ring _ring = new Ring(new Computer(), Catalog.BuiltIn());
+        private readonly Ring _ring;
         private readonly UpdateMenu _updates;
         private readonly MainForm _window;
         private int _nextUpdateCheck = Environment.TickCount + 60000;
         private bool _closed;
 
-        public TrayApplication(Settings settings, EventWaitHandle exitEvent, EventWaitHandle showEvent)
+        public TrayApplication(Settings settings, Ring ring, EventWaitHandle exitEvent, EventWaitHandle showEvent)
         {
             _settings = settings;
+            _ring = ring;
             _exitEvent = exitEvent;
             _showEvent = showEvent;
 
@@ -131,6 +132,8 @@ namespace BinaryRulezOneRing.Tray
         private static void Browse(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
 
         // ---- Menu ----
+
+        internal ContextMenuStrip Menu => _menu;
 
         internal void FillMenu()
         {
