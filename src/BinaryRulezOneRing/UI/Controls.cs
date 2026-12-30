@@ -106,14 +106,14 @@ namespace BinaryRulezOneRing.UI
         {
             State = state;
             Text = AccessibleName = state.App.Name;
-            Button.Golden = state.CanInstall || state.CanUpdate;
+            Button.Golden = state.CanInstall && state.Suits || state.CanUpdate;
             Button.Text = state.IsBusy ? "…"
                 : state.Installed == null ? T("Installer", "Install")
                 : state.CanUpdate ? T("Mettre à jour", "Update")
                 : !state.Running ? T("Lancer", "Start")
                 : state.App.HasWindow ? T("Ouvrir", "Open")
                 : T("Installé", "Installed");
-            Button.Enabled = Button.Golden || state.Installed != null && !state.IsBusy && (state.App.HasWindow || !state.Running);
+            Button.Enabled = state.CanInstall || state.CanUpdate || state.Installed != null && !state.IsBusy && (state.App.HasWindow || !state.Running);
             Button.AccessibleName = Button.Text + " " + state.App.Name;
             _more.AccessibleName = T("Autres actions : ", "More actions: ") + state.App.Name;
             _more.Enabled = !state.IsBusy;
