@@ -100,8 +100,12 @@ namespace BinaryRulezOneRing.Apps
             Run(app.InstalledExe, "--uninstall --quiet --silent", InstallerMs);
             // A running exe cannot delete itself: the apps leave that to a command that may take a moment.
             for (int i = 0; i < 140 && File.Exists(app.InstalledExe); i++) Thread.Sleep(500);
-            // The folder goes just after its files. Installing again before that would lose the new copy.
-            for (int i = 0; i < 40 && Directory.Exists(app.InstalledFolder); i++) Thread.Sleep(250);
+            // Some apps try only once to remove their folder, which stays, empty, if an antivirus still holds a file.
+            for (int i = 0; i < 40 && Directory.Exists(app.InstalledFolder); i++)
+            {
+                try { Directory.Delete(app.InstalledFolder, false); } // refuses if anything is left in it
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Thread.Sleep(250); }
+            }
         }
 
         public virtual void Open(AppEntry app) => Installer.Launch(app.InstalledExe, null);

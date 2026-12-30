@@ -2,6 +2,10 @@
 
 Pour publier : changer `<Version>` dans `Directory.Build.props`, ajouter une section `## [x.y.z]` ici, pousser sur `main`.
 
+## [1.0.1] - 2026-12-31
+
+- Désinstaller un utilitaire ne laisse plus de dossier vide.
+
 ## [1.0.0] - 2026-12-31
 
 - Installe, met à jour, ouvre et désinstalle les 15 utilitaires Windows de BinaryRulez, un par un ou tous d'un coup.
