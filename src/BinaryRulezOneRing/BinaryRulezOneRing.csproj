@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- .NET Framework 4.8 ships with Windows 10 (1903+) and Windows 11: no runtime to install. -->
+    <TargetFramework>net48</TargetFramework>
+    <RootNamespace>BinaryRulezOneRing</RootNamespace>
+    <AssemblyName>BinaryRulezOneRing</AssemblyName>
+    <AssemblyTitle>BinaryRulezOneRing</AssemblyTitle>
+    <ApplicationIcon>..\..\assets\BinaryRulezOneRing.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <!-- Keep the debug symbols inside the exe so the release is a single file. -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\apps.json" LogicalName="apps.json" />
+    <EmbeddedResource Include="..\..\assets\icon.png" LogicalName="ring.png" />
+    <EmbeddedResource Include="..\..\assets\BinaryRulezOneRing.ico" LogicalName="ring.ico" />
+    <EmbeddedResource Include="..\..\assets\apps\*.png" LogicalName="apps.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BinaryRulezOneRing.Tests" />
+  </ItemGroup>
+
+</Project>
