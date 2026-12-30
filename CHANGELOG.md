@@ -1,0 +1,12 @@
+# Changelog
+
+Pour publier : changer `<Version>` dans `Directory.Build.props`, ajouter une section `## [x.y.z]` ici, pousser sur `main`.
+
+## [1.0.0] - 2026-12-31
+
+- Installe, met à jour, ouvre et désinstalle les 15 utilitaires Windows de BinaryRulez, un par un ou tous d'un coup.
+- Une seule autorisation administrateur pour les trois utilitaires qui en ont besoin.
+- « Tout installer » laisse de côté ce qui est prévu pour un autre matériel.
+- La liste des utilitaires est lue sur GitHub : un nouvel utilitaire apparaît sans mettre à jour l'Anneau.
+- Tout se fait dans la fenêtre (clic gauche) ou dans le menu (clic droit).
+- Français et anglais, recherche de mise à jour.
