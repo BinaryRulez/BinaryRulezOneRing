@@ -45,6 +45,8 @@ namespace BinaryRulezOneRing.Tests
             clock.Restart();
             await Task.WhenAll(ring.Apps.Select(ring.Uninstall));
             _output.WriteLine("Removed in " + clock.Elapsed);
+            foreach (var a in ring.Apps.Where(a => Directory.Exists(a.App.InstalledFolder)))
+                _output.WriteLine(a.App.Id + " leaves: " + string.Join(", ", Directory.GetFileSystemEntries(a.App.InstalledFolder, "*", SearchOption.AllDirectories)));
             foreach (var a in ring.Apps.Where(a => a.Error != null)) _output.WriteLine(a.App.Id + ": " + a.Error);
             Assert.All(ring.Apps, a => Assert.Null(a.Installed));
             Assert.Empty(ring.Apps.Where(a => Directory.Exists(a.App.InstalledFolder)).Select(a => a.App.Id));
