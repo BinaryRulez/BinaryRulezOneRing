@@ -16,6 +16,7 @@ for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? 
   if !click { print(layer, w["kCGWindowNumber"]!, b) }
 }
 S
+echo "PID $P"; [ -n "$P" ] || exit 0
 swift /tmp/w.swift $P
 pic() { echo "PIC $1 $(base64 -i "$2" | tr -d '\n')"; }
 W=$(swift /tmp/w.swift $P | awk '$1==0{print $2; exit}')

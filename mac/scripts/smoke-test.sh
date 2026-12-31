@@ -6,7 +6,20 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 APP="${HOME}/Applications/BinaryRulezOneRing.app"
 PROGRAM="${APP}/Contents/MacOS/BinaryRulezOneRing"
-fail() { echo "::error::$*"; exit 1; }
+fail() {
+  echo "::error::$*"
+  sleep 5 # macOS writes the report of a crash a little later
+  for report in "${HOME}"/Library/Logs/DiagnosticReports/BinaryRulezOneRing*; do
+    [ -f "${report}" ] || continue
+    # The reason, and the functions of the thread that stopped.
+    tail -n +2 "${report}" | python3 -c '
+import json, sys
+r = json.load(sys.stdin)
+print(r.get("exception"), r.get("termination"), r.get("asi"))
+for f in r["threads"][r.get("faultingThread", 0)]["frames"][:30]: print("  ", f.get("symbol"), f.get("sourceFile", ""), f.get("sourceLine", ""))'
+  done
+  exit 1
+}
 pid() { pgrep -f "${PROGRAM}" | head -1 || true; }
 wait_for() { for _ in $(seq 1 60); do if "$@"; then return 0; fi; sleep 0.5; done; return 1; }
 runs() { [ -n "$(pid)" ]; }
