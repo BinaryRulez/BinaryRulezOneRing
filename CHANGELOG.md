@@ -2,6 +2,11 @@
 
 Pour publier : changer `<Version>` dans `Directory.Build.props`, ajouter une section `## [x.y.z]` ici, pousser sur `main`.
 
+## [1.2.0] - 2026-12-31
+
+- Version Mac : la même icône dans la barre des menus, la même fenêtre et le même menu, pour les utilitaires qui existent sur Mac (ClaudeUtilisation, MAJ 3 Clics, Split et SuperBattery).
+- « Rechercher à nouveau » y découvre aussi les nouvelles versions Mac publiées sur GitHub.
+
 ## [1.1.0] - 2026-12-31
 
 - « Rechercher à nouveau » découvre aussi les nouveaux projets publiés sur GitHub, marqués « Nouveau » en haut de la liste.
