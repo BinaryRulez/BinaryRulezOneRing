@@ -84,17 +84,14 @@ final class Ring: ObservableObject {
         merge(await readCatalog())
         look()
         var answers = 0
-        await withTaskGroup(of: (String, Version?, Bool).self) { group in
-            for app in apps.map(\.app) {
-                group.addTask {
-                    do { return (app.id, try await Web.latestVersion(of: app.id, tagPrefix: app.tagPrefix), true) }
-                    catch { return (app.id, nil, false) }
-                }
-            }
-            for await (id, version, answered) in group where answered { // else the version known before is kept
-                answers += 1
-                change(id) { $0.latest = version }
-            }
+        // All asked at once. Not a task group: optimised builds of Swift 6.2 crash in it.
+        let questions = apps.map(\.app).map { app in
+            (app.id, Task.detached { try await Web.latestVersion(of: app.id, tagPrefix: app.tagPrefix) })
+        }
+        for (id, question) in questions {
+            guard case .success(let version) = await question.result else { continue } // the version known before is kept
+            answers += 1
+            change(id) { $0.latest = version }
         }
         offline = answers == 0
         if !offline { lastCheck = Date() }
