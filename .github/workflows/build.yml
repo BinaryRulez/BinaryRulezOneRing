@@ -96,9 +96,6 @@ jobs:
       - name: Build the app
         run: mac/scripts/build-app.sh
 
-      - name: TEMP pictures
-        run: mac/scripts/temp-pic.sh
-
       - name: Smoke test (install, update, uninstall)
         run: mac/scripts/smoke-test.sh dist/BinaryRulezOneRing-Mac.zip
 
