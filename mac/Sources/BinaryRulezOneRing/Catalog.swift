@@ -102,7 +102,7 @@ enum Discovery {
             var found: [MacApp] = []
             for repository in try JSONDecoder().decode([Repository].self, from: list)
             where !repository.fork && !repository.archived && !skip.contains(repository.name.lowercased()) {
-                if let app = await examine(repository, known.apps.first { $0.id.lowercased() == repository.name.lowercased() }, get) { found.append(app) }
+                if let app = try await examine(repository, known.apps.first { $0.id.lowercased() == repository.name.lowercased() }, get) { found.append(app) }
             }
             last = found
             failed = false
@@ -111,10 +111,11 @@ enum Discovery {
     }
 
     /// - Parameter entry: what the list says of it, when only its Windows version is known.
-    private static func examine(_ repository: Repository, _ entry: CatalogFile.Entry?, _ get: (URL) async throws -> Data) async -> MacApp? {
+    private static func examine(_ repository: Repository, _ entry: CatalogFile.Entry?, _ get: (URL) async throws -> Data) async throws -> MacApp? {
         for script in ["install.sh", "install-mac.sh"] {
-            guard let data = try? await get(Web.file(script, of: repository.name)) else { continue }
-            let text = String(decoding: data, as: UTF8.self)
+            let text: String
+            do { text = String(decoding: try await get(Web.file(script, of: repository.name)), as: UTF8.self) }
+            catch let failure as Web.Failure where failure.status == 404 { continue }
             guard text.contains("Darwin") else { continue }
             let app = MacApp(id: repository.name, name: entry?.name ?? repository.name,
                              french: entry?.fr ?? repository.description ?? "Nouvel utilitaire BinaryRulez",

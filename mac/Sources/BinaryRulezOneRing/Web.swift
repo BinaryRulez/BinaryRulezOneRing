@@ -7,18 +7,28 @@ enum Web {
         var errorDescription: String? { T("GitHub a répondu : erreur ", "GitHub answered: error ") + "\(status)" }
     }
 
+    private static let files = "raw.githubusercontent.com"
+
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
         return URLSession(configuration: configuration)
     }()
 
-    static func get(_ url: URL) async throws -> Data { try await send(url, method: "GET").0 }
+    static func get(_ url: URL) async throws -> Data {
+        do { return try await send(url, method: "GET").0 } catch let failure as Failure where failure.status == 429 && url.host == files {
+            // Too many questions from this address to the server of the files: the API has them too.
+            let parts = url.path.split(separator: "/") // owner, repository, HEAD, path
+            let path = parts.dropFirst(3).joined(separator: "/")
+            return try await send(URL(string: "https://api.github.com/repos/\(parts[0])/\(parts[1])/contents/\(path)")!, method: "GET").0
+        }
+    }
 
     private static func send(_ url: URL, method: String) async throws -> (Data, URLResponse) {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue(AppInfo.name, forHTTPHeaderField: "User-Agent")
+        if url.host == "api.github.com" { request.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept") } // a file as it is
         if url.host == "api.github.com", let token = ProcessInfo.processInfo.environment["ONERING_GITHUB_TOKEN"], !token.isEmpty {
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") // the tests share their address with many others
         }
@@ -31,7 +41,7 @@ enum Web {
     static func repository(_ name: String) -> URL { URL(string: "https://github.com/\(AppInfo.owner)/\(name)")! }
 
     static func file(_ path: String, of repository: String) -> URL {
-        URL(string: "https://raw.githubusercontent.com/\(AppInfo.owner)/\(repository)/HEAD/\(path)")!
+        URL(string: "https://\(files)/\(AppInfo.owner)/\(repository)/HEAD/\(path)")!
     }
 
     /// The version of the latest release, or nil when nothing is published.
