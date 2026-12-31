@@ -63,6 +63,8 @@ namespace BinaryRulezOneRing.Apps
                 progress(null);
                 int code = Run(exe, app.Arguments, InstallerMs);
                 if (code != 0) throw new InvalidOperationException(T("son installateur a échoué, code ", "its installer failed, code ") + code);
+                // The habits of a new project are not known: its installer may ask for administrator rights and end before the work is done.
+                for (int i = 0; app.Discovered && i < 120 && !(InstalledVersion(app) >= version); i++) Thread.Sleep(500);
                 if (!string.IsNullOrEmpty(app.Start)) Installer.Launch(app.InstalledExe, app.Start);
             }
             finally { DeleteFolder(folder); }
@@ -87,7 +89,7 @@ namespace BinaryRulezOneRing.Apps
         {
             var wanted = ids.Split(',');
             int failures = 0;
-            foreach (var app in Catalog.Latest().Where(a => wanted.Contains(a.Id)))
+            foreach (var app in Catalog.Listed().Where(a => wanted.Contains(a.Id)))
             {
                 try { Install(app, LatestVersion(app), _ => { }); }
                 catch (Exception) { failures++; }
@@ -97,13 +99,14 @@ namespace BinaryRulezOneRing.Apps
 
         public virtual void Uninstall(AppEntry app)
         {
-            Run(app.InstalledExe, "--uninstall --quiet --silent", InstallerMs);
+            string exe = app.InstalledExe, folder = app.InstalledFolder; // a new project is found through its entry, which is about to go
+            Run(exe, "--uninstall --quiet --silent", InstallerMs);
             // A running exe cannot delete itself: the apps leave that to a command that may take a moment.
-            for (int i = 0; i < 140 && File.Exists(app.InstalledExe); i++) Thread.Sleep(500);
+            for (int i = 0; i < 140 && File.Exists(exe); i++) Thread.Sleep(500);
             // Some apps try only once to remove their folder, which stays, empty, if an antivirus still holds a file.
-            for (int i = 0; i < 40 && Directory.Exists(app.InstalledFolder); i++)
+            for (int i = 0; i < 40 && Directory.Exists(folder); i++)
             {
-                try { Directory.Delete(app.InstalledFolder, false); } // refuses if anything is left in it
+                try { Directory.Delete(folder, false); } // refuses if anything is left in it
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Thread.Sleep(250); }
             }
         }

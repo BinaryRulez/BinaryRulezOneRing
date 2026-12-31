@@ -2,6 +2,11 @@
 
 Pour publier : changer `<Version>` dans `Directory.Build.props`, ajouter une section `## [x.y.z]` ici, pousser sur `main`.
 
+## [1.1.0] - 2026-12-31
+
+- « Rechercher à nouveau » découvre aussi les nouveaux projets publiés sur GitHub, marqués « Nouveau » en haut de la liste.
+- L'icône d'un nouvel utilitaire arrive sans mettre à jour l'Anneau.
+
 ## [1.0.1] - 2026-12-31
 
 - Désinstaller un utilitaire ne laisse plus de dossier vide.

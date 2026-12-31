@@ -114,7 +114,8 @@ namespace BinaryRulezOneRing.UI
             _updateAll.Enabled = _updateAll.Golden = outdated > 0;
             SetText(_check, _ring.Checking ? T("Recherche…", "Checking…") : T("Rechercher à nouveau", "Check again"));
             _check.Enabled = !_ring.Checking;
-            SetText(_checked, _ring.LastCheck == default(DateTime) ? "" : T("Vérifié à ", "Checked at ") + _ring.LastCheck.ToString("HH:mm"));
+            SetText(_checked, _ring.LastCheck == default(DateTime) ? "" : T("Vérifié à ", "Checked at ") + _ring.LastCheck.ToString("HH:mm")
+                + (Discovery.Failed ? T(" (sans les nouveaux projets)", " (without new projects)") : ""));
             RefreshRows();
         }
 
