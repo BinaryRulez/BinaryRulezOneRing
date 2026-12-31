@@ -7,11 +7,17 @@ namespace BinaryRulezOneRing.Apps
 {
     internal static class Web
     {
-        public static string GetText(string url)
+        public static string GetText(string url) => Encoding.UTF8.GetString(GetBytes(url));
+
+        public static byte[] GetBytes(string url)
         {
             using (var response = Open(url))
-            using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
-                return reader.ReadToEnd();
+            using (var input = response.GetResponseStream())
+            using (var output = new MemoryStream())
+            {
+                input.CopyTo(output);
+                return output.ToArray();
+            }
         }
 
         /// <param name="progress">Receives the share already downloaded, from 0 to 1.</param>

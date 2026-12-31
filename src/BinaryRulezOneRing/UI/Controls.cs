@@ -137,6 +137,7 @@ namespace BinaryRulezOneRing.UI
                     case Step.Removing: return T("Désinstallation…", "Uninstalling…");
                 }
                 if (State.Error != null) return State.Error;
+                if (State.App.Discovered && State.Installed == null) return T("Nouveau", "New") + " · " + State.App.Description;
                 return !State.Suits && State.Installed == null ? Machine.MadeFor(State.App.Needs) + " · " + State.App.Description : State.App.Description;
             }
         }

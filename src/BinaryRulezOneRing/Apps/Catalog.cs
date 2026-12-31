@@ -37,10 +37,13 @@ namespace BinaryRulezOneRing.Apps
         [DataMember(Name = "fr")] public string French { get; set; }
         [DataMember(Name = "en")] public string English { get; set; }
 
+        /// <summary>Found on GitHub, not in apps.json: installed with the habits shared by all the apps.</summary>
+        public bool Discovered { get; set; }
+
         public string Description => Texts.T(French, English);
         public string RepositoryUrl => "https://github.com/" + AppInfo.RepositoryOwner + "/" + Id;
-        public string InstalledFolder => Environment.ExpandEnvironmentVariables(Folder);
-        public string InstalledExe => Path.Combine(InstalledFolder, Exe);
+        public string InstalledFolder => Folder == null ? Path.GetDirectoryName(InstalledExe) : Environment.ExpandEnvironmentVariables(Folder);
+        public string InstalledExe => Folder == null ? Discovery.FindInstalled(Exe) : Path.Combine(InstalledFolder, Exe);
 
         public bool IsValid =>
             Id != null && Regex.IsMatch(Id, @"\A\w[\w.-]*\z") && !string.IsNullOrWhiteSpace(Name)
@@ -49,7 +52,10 @@ namespace BinaryRulezOneRing.Apps
             && French != null && English != null;
     }
 
-    /// <summary>The list of apps. The one on GitHub wins, so that a new app shows up without a new version of this program.</summary>
+    /// <summary>
+    /// The list of apps. The one on GitHub wins, so that a new app shows up without a new version of this program.
+    /// The projects that are not in it yet are added by <see cref="Discovery"/>.
+    /// </summary>
     internal static class Catalog
     {
         private const string Url = "https://raw.githubusercontent.com/" + AppInfo.RepositoryOwner + "/" + AppInfo.RepositoryName + "/main/apps.json";
@@ -62,10 +68,19 @@ namespace BinaryRulezOneRing.Apps
         }
 
         /// <summary>The list on GitHub, or the built-in one when it cannot be read.</summary>
-        public static List<AppEntry> Latest()
+        public static List<AppEntry> Listed()
         {
             try { return Parse(Web.GetText(Url)); }
             catch (Exception) { return BuiltIn(); }
+        }
+
+        /// <summary>The new projects first, then the list.</summary>
+        public static List<AppEntry> Latest()
+        {
+            var listed = Listed();
+            var all = Discovery.Find(listed.Select(a => a.Id), Web.GetText).Concat(listed).ToList();
+            foreach (var app in all) UI.Pictures.Fetch(app);
+            return all;
         }
 
         public static List<AppEntry> Parse(string json)

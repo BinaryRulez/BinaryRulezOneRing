@@ -36,7 +36,9 @@ Pour retirer l'Anneau : Paramètres > Applications > Applications installées. L
 
 ## Ajouter un utilitaire
 
-Ajouter une ligne à [apps.json](apps.json) sur `main` : les Anneaux déjà installés la lisent. Son icône, `assets/apps/<id>.png` en 64 × 64, arrive avec la version suivante de l'Anneau.
+Rien à faire si le projet suit les habitudes des autres. L'Anneau trouve tout seul les dépôts publics de BinaryRulez dont la dernière version contient un `.exe` et sa somme de contrôle, qui s'installe avec `--install --quiet` et s'inscrit dans les applications installées avec l'éditeur « BinaryRulez ». Il les affiche en premier, avec la mention « Nouveau ». GitHub limite cette recherche à 60 questions par heure.
+
+Pour lui donner un vrai nom, une description française ou des réglages différents, ajouter une ligne à [apps.json](apps.json) sur `main` et son icône dans `assets/apps/<id>.png` (64 × 64). Les Anneaux déjà installés les lisent.
 
 | Champ | Rôle |
 |---|---|

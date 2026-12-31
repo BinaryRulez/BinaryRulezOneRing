@@ -47,6 +47,7 @@ jobs:
         env:
           # Installs the published apps on this machine, for real.
           ONERING_REAL_INSTALL: '1'
+          ONERING_GITHUB_TOKEN: ${{ github.token }}
           ONERING_PICTURES: ${{ runner.temp }}\pictures
         run: dotnet test BinaryRulezOneRing.sln --configuration Release --no-build --logger "console;verbosity=detailed"
 
