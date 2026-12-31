@@ -81,7 +81,7 @@ final class Updates: NSObject, UNUserNotificationCenterDelegate {
     func start() {
         guard AppInfo.isBundled else { return }
         UNUserNotificationCenter.current().delegate = self
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
     }
 
     /// - Parameter important: shown in a message box when the user has turned notifications off.
