@@ -4,12 +4,12 @@
     Bumping <Version> on main (with a matching CHANGELOG.md section) publishes a new GitHub release.
   -->
   <PropertyGroup>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>BinaryRulezOneRing</Product>
     <Authors>BinaryRulez</Authors>
     <Company>BinaryRulez</Company>
     <Copyright>Copyright (c) 2026 BinaryRulez</Copyright>
-    <Description>Installs and updates all the BinaryRulez apps for Windows.</Description>
+    <Description>Installs and updates all the BinaryRulez apps.</Description>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>

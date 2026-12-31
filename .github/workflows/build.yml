@@ -2,7 +2,7 @@ name: Build
 
 # Every push and pull request: build, unit tests, install/start/uninstall smoke test.
 # On main, when <Version> in Directory.Build.props has no release yet: publish the release,
-# then check that the one-line PowerShell install works with it.
+# then check that the one-line installs (PowerShell, Terminal) work with it.
 
 on:
   push:
@@ -71,9 +71,44 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  mac:
+    name: Build and test on macOS
+    strategy:
+      fail-fast: false
+      matrix:
+        # The app is built on the older one. MAJ 3 Clics needs the newer one.
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tests
+        working-directory: mac
+        env:
+          # Installs the published apps on this machine, for real.
+          ONERING_REAL_INSTALL: '1'
+          ONERING_GITHUB_TOKEN: ${{ github.token }}
+          # The certificate of Split asks a question on the screen.
+          SPLIT_SIGN: adhoc
+        run: swift test
+
+      - name: Build the app
+        run: mac/scripts/build-app.sh
+
+      - name: Smoke test (install, update, uninstall)
+        run: mac/scripts/smoke-test.sh dist/BinaryRulezOneRing-Mac.zip
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'macos-15'
+        with:
+          name: BinaryRulezOneRing-Mac
+          path: dist/BinaryRulezOneRing-Mac.zip
+          if-no-files-found: error
+
   release:
     name: Publish release
-    needs: build
+    needs: [build, mac]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -86,6 +121,11 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: BinaryRulezOneRing-${{ needs.build.outputs.version }}
+          path: dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: BinaryRulezOneRing-Mac
           path: dist
 
       - name: Publish if this version has no release yet
@@ -115,7 +155,13 @@ jobs:
           irm https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.ps1 | iex
           \`\`\`
           Or download \`BinaryRulezOneRing.exe\` below and double-click it.
+
+          **Mac** (Terminal, macOS 13 or later):
+          \`\`\`bash
+          curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh | bash
+          \`\`\`
           EOF
+          (cd dist && sha256sum BinaryRulezOneRing-Mac.zip >> SHA256SUMS.txt && sed -i 's/\r$//' SHA256SUMS.txt && cat SHA256SUMS.txt)
 
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "BinaryRulezOneRing $VERSION" --notes-file notes.md
           echo "created=true" >> "$GITHUB_OUTPUT"
@@ -137,3 +183,14 @@ jobs:
       - name: Check the installation, start, uninstall
         shell: pwsh
         run: ./build/smoke-test.ps1 -ExpectedVersion ${{ needs.build.outputs.version }}
+
+  verify-mac-release:
+    name: Verify one-line install of the release on macOS
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: mac/scripts/smoke-test.sh
