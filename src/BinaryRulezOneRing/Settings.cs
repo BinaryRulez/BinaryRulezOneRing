@@ -10,6 +10,8 @@ namespace BinaryRulezOneRing
 
         public string Language = "auto";
         public bool AutoUpdate = true;
+        /// <summary>The height chosen for the window, at 100 % scaling. 0: the usual one.</summary>
+        public int WindowHeight;
 
         public static Settings Load()
         {
@@ -21,6 +23,7 @@ namespace BinaryRulezOneRing
                     if (key == null) return settings;
                     settings.Language = key.GetValue("Language") as string ?? settings.Language;
                     settings.AutoUpdate = !(key.GetValue("AutoUpdate") is int update) || update != 0;
+                    settings.WindowHeight = key.GetValue("WindowHeight") as int? ?? 0;
                 }
             }
             catch (Exception) { } // unreadable settings: keep the defaults
@@ -35,6 +38,7 @@ namespace BinaryRulezOneRing
                 {
                     key.SetValue("Language", Language);
                     key.SetValue("AutoUpdate", AutoUpdate ? 1 : 0);
+                    key.SetValue("WindowHeight", WindowHeight);
                 }
             }
             catch (Exception) { } // not being able to save must never crash the app

@@ -2,6 +2,10 @@
 
 Pour publier : changer `<Version>` dans `Directory.Build.props`, ajouter une section `## [x.y.z]` ici, pousser sur `main`.
 
+## [1.3.0] - 2027-01-01
+
+- La fenêtre se règle en hauteur, sur Windows et sur Mac : tire son bord du haut ou du bas. La hauteur choisie est retenue.
+
 ## [1.2.0] - 2026-12-31
 
 - Version Mac : la même icône dans la barre des menus, la même fenêtre et le même menu, pour les utilitaires qui existent sur Mac (ClaudeUtilisation, MAJ 3 Clics, Split et SuperBattery).

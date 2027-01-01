@@ -6,7 +6,7 @@ Un Anneau pour les installer tous : tous les utilitaires de [BinaryRulez](https:
 
 ![La fenêtre de BinaryRulezOneRing](docs/fenetre.png)
 
-- **Clic gauche** sur l'Anneau : la fenêtre.
+- **Clic gauche** sur l'Anneau : la fenêtre, réglable en hauteur.
 - **Clic droit** : les mêmes actions, directement dans le menu.
 
 ## Installer sur Windows
@@ -83,6 +83,8 @@ mac/scripts/build-app.sh
 (cd mac && swift test)
 ```
 
-L'icône est dessinée par `tools/make-icon.py`. Une nouvelle version est publiée quand `<Version>` change dans `Directory.Build.props` sur `main`, avec sa section dans `CHANGELOG.md`.
+L'icône est dessinée par `tools/make-icon.py`. Une nouvelle version est publiée quand `<Version>` change dans `Directory.Build.props` sur `main`, avec sa section dans `CHANGELOG.md` : ce que la pull request a compilé et testé est publié tel quel.
+
+Le test complet, qui installe vraiment tous les utilitaires sur Windows et sur Mac, tourne chaque lundi et quand le code qui installe change.
 
 Licence MIT. Projet de fan, sans lien avec les ayants droit du Seigneur des Anneaux.

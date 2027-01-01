@@ -39,7 +39,8 @@ namespace BinaryRulezOneRing.Tray
             _exitEvent = exitEvent;
             _showEvent = showEvent;
 
-            _window = new MainForm(_ring, FitZoom()) { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) };
+            _window = new MainForm(_ring, FitZoom(), settings.WindowHeight) { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) };
+            _window.HeightChosen += height => { _settings.WindowHeight = height; _settings.Save(); };
             _window.CheckAsked += Check;
             _window.InstallAsked += Install;
             _window.OpenAsked += Open;

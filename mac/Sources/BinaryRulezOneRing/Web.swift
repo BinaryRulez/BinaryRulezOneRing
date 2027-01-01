@@ -16,8 +16,8 @@ enum Web {
     }()
 
     static func get(_ url: URL) async throws -> Data {
-        do { return try await send(url, method: "GET").0 } catch let failure as Failure where failure.status == 429 && url.host == files {
-            // Too many questions from this address to the server of the files: the API has them too.
+        do { return try await send(url, method: "GET").0 } catch where url.host == files && (error as? Failure)?.status != 404 {
+            // The server of the files refuses when it gets many questions from one address: the API has them too.
             let parts = url.path.split(separator: "/") // owner, repository, HEAD, path
             let path = parts.dropFirst(3).joined(separator: "/")
             return try await send(URL(string: "https://api.github.com/repos/\(parts[0])/\(parts[1])/contents/\(path)")!, method: "GET").0

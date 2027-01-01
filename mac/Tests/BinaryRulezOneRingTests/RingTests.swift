@@ -93,7 +93,7 @@ final class RingTests: XCTestCase {
         let ring = Ring([])
         await ring.check { await Discovery.find(known: known, get: Web.get) + known.macApps }
         for app in ring.apps { print("\(app.id): latest \(app.latest?.description ?? "?"), \(app.detail)") }
-        XCTAssertFalse(Discovery.failed)
+        XCTAssertNil(Discovery.failure)
         XCTAssertEqual(Set(ring.apps.map(\.id)), Set(all.macApps.map(\.id)))
         XCTAssertEqual(ring.apps.filter(\.app.discovered).map(\.id).sorted(), hidden.sorted())
         XCTAssertTrue(ring.apps.allSatisfy { $0.latest != nil && $0.installed == nil })

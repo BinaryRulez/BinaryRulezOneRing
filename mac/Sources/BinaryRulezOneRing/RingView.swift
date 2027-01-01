@@ -69,7 +69,8 @@ struct RingView: View {
             }
         }
         .padding(14)
-        .frame(width: 600, height: 500)
+        .frame(width: 600)
+        .frame(maxHeight: .infinity)
         .background(Theme.back)
     }
 

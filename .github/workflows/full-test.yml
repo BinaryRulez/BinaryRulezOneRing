@@ -1,0 +1,81 @@
+name: Full test
+
+# Installs, starts and removes every published app, for real, and installs the published ring with the documented commands.
+# Every Monday, by hand, and on main when what installs the apps has changed. A release does not wait for it.
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - apps.json
+      - install.ps1
+      - install.sh
+      - src/BinaryRulezOneRing/Apps/**
+      - src/BinaryRulezOneRing/Setup/**
+      - mac/Sources/BinaryRulezOneRing/Catalog.swift
+      - mac/Sources/BinaryRulezOneRing/Computer.swift
+      - mac/Sources/BinaryRulezOneRing/Ring.swift
+      - mac/Sources/BinaryRulezOneRing/Web.swift
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ONERING_REAL_INSTALL: '1'
+  ONERING_GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  windows:
+    name: Every app on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Apps
+        run: dotnet test BinaryRulezOneRing.sln --configuration Release --filter RealInstallTests --logger "console;verbosity=detailed"
+
+      - name: Install the published ring (Windows PowerShell 5.1)
+        shell: powershell
+        env:
+          ONERING_NO_LAUNCH: '1'
+        run: irm https://raw.githubusercontent.com/${{ github.repository }}/main/install.ps1 | iex
+
+      - name: Check it, start, uninstall
+        shell: pwsh
+        run: |
+          $version = (Get-Item "$env:LOCALAPPDATA/Programs/BinaryRulezOneRing/BinaryRulezOneRing.exe").VersionInfo.ProductVersion
+          ./build/smoke-test.ps1 -ExpectedVersion $version
+
+  mac:
+    name: Every app on macOS
+    strategy:
+      fail-fast: false
+      matrix:
+        # MAJ 3 Clics needs the newer one.
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Apps
+        working-directory: mac
+        env:
+          # The certificate of Split asks a question on the screen.
+          SPLIT_SIGN: adhoc
+        run: swift test --filter testRealInstall
+
+      - name: Install the published ring, uninstall
+        run: mac/scripts/smoke-test.sh

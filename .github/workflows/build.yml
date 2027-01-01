@@ -1,28 +1,76 @@
 name: Build
 
-# Every push and pull request: build, unit tests, install/start/uninstall smoke test.
-# On main, when <Version> in Directory.Build.props has no release yet: publish the release,
-# then check that the one-line installs (PowerShell, Terminal) work with it.
+# Pull request: a quick build and test on Windows and on a Mac. The result is kept.
+# Merge: when <Version> in Directory.Build.props has no release yet, what the pull request has built and tested is published as it is.
+# GitHub can take a quarter of an hour to lend a Mac. Windows does not wait for it: the release then starts with the Mac app
+# of the previous one, which the new one replaces as soon as it is built and tested.
+# The long tests, which install every published app for real, are in full-test.yml.
 
 on:
   push:
     branches: [main]
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      # true or false: to build here
+      windows: ${{ steps.plan.outputs.windows }}
+      mac: ${{ steps.plan.outputs.mac }}
+      publish: ${{ steps.plan.outputs.publish }}
+      # where the rest has been built
+      run: ${{ steps.plan.outputs.run }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          version="$(sed -n 's/.*<Version>\([0-9]*\.[0-9]*\.[0-9]*\)<.*/\1/p' Directory.Build.props)"
+          [ -n "$version" ] || { echo "::error::No version in Directory.Build.props"; exit 1; }
+          grep -qF "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section '## [$version]'."; exit 1; }
+          windows=true; mac=true; publish=false; run=
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            if gh release view "v$version" > /dev/null 2>&1; then
+              windows=false; mac=false
+            else
+              publish=true
+              # The pull request that has just been merged, if it holds exactly these files. Its apps are kept once their tests have passed.
+              head="$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // empty')"
+              if [ -n "$head" ] && [ "$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha)" = "$(git rev-parse 'HEAD^{tree}')" ]; then
+                run="$(gh api "repos/$REPO/actions/workflows/build.yml/runs?head_sha=$head&event=pull_request" --jq '.workflow_runs[0].id // empty')"
+              fi
+              if [ -n "$run" ]; then
+                kept="$(gh api "repos/$REPO/actions/runs/$run/artifacts" --jq '.artifacts[].name')"
+                if grep -qx release-windows <<< "$kept"; then windows=false; fi
+                if grep -qx release-mac <<< "$kept"; then mac=false; fi
+              fi
+            fi
+          fi
+          printf '%s\n' "version=$version" "windows=$windows" "mac=$mac" "publish=$publish" "run=$run" | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Build and test
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -30,24 +78,11 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Read version
-        id: version
-        shell: pwsh
-        run: |
-          $version = (dotnet msbuild src/BinaryRulezOneRing/BinaryRulezOneRing.csproj -getProperty:Version).Trim()
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected version '$version' in Directory.Build.props" }
-          "version=$version" >> $env:GITHUB_OUTPUT
-          Write-Host "Version $version"
-
       - name: Build
         run: dotnet build BinaryRulezOneRing.sln --configuration Release
 
       - name: Tests
-        timeout-minutes: 12
         env:
-          # Installs the published apps on this machine, for real.
-          ONERING_REAL_INSTALL: '1'
-          ONERING_GITHUB_TOKEN: ${{ github.token }}
           ONERING_PICTURES: ${{ runner.temp }}\pictures
         run: dotnet test BinaryRulezOneRing.sln --configuration Release --no-build --logger "console;verbosity=detailed"
 
@@ -59,94 +94,72 @@ jobs:
 
       - name: Smoke test (install, start, uninstall)
         shell: pwsh
-        run: ./build/smoke-test.ps1 -Exe src/BinaryRulezOneRing/bin/Release/net48/BinaryRulezOneRing.exe -ExpectedVersion ${{ steps.version.outputs.version }}
+        run: ./build/smoke-test.ps1 -Exe src/BinaryRulezOneRing/bin/Release/net48/BinaryRulezOneRing.exe -ExpectedVersion ${{ needs.plan.outputs.version }}
 
       - name: Package
         shell: pwsh
-        run: ./build/package.ps1 -Exe src/BinaryRulezOneRing/bin/Release/net48/BinaryRulezOneRing.exe -Version ${{ steps.version.outputs.version }} -OutDir dist
+        run: ./build/package.ps1 -Exe src/BinaryRulezOneRing/bin/Release/net48/BinaryRulezOneRing.exe -Version ${{ needs.plan.outputs.version }} -OutDir dist
 
       - uses: actions/upload-artifact@v7
         with:
-          name: BinaryRulezOneRing-${{ steps.version.outputs.version }}
+          name: release-windows
           path: dist/
           if-no-files-found: error
 
   mac:
     name: Build and test on macOS
-    strategy:
-      fail-fast: false
-      matrix:
-        # The app is built on the older one. MAJ 3 Clics needs the newer one.
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    needs: plan
+    if: needs.plan.outputs.mac == 'true'
+    runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
-      - name: Tests
-        working-directory: mac
-        env:
-          # Installs the published apps on this machine, for real.
-          ONERING_REAL_INSTALL: '1'
-          ONERING_GITHUB_TOKEN: ${{ github.token }}
-          # The certificate of Split asks a question on the screen.
-          SPLIT_SIGN: adhoc
-        run: swift test
-
-      - name: Build the app
-        run: mac/scripts/build-app.sh
+      - name: Tests and build, side by side
+        run: |
+          (cd mac && swift test --scratch-path "$RUNNER_TEMP/tests" > "$RUNNER_TEMP/tests.log" 2>&1) & tests=$!
+          mac/scripts/build-app.sh
+          wait $tests || { cat "$RUNNER_TEMP/tests.log"; exit 1; }
+          grep 'Executed' "$RUNNER_TEMP/tests.log" | tail -1
 
       - name: Smoke test (install, update, uninstall)
         run: mac/scripts/smoke-test.sh dist/BinaryRulezOneRing-Mac.zip
 
       - uses: actions/upload-artifact@v7
-        if: matrix.os == 'macos-15'
         with:
-          name: BinaryRulezOneRing-Mac
+          name: release-mac
           path: dist/BinaryRulezOneRing-Mac.zip
           if-no-files-found: error
 
   release:
     name: Publish release
-    needs: [build, mac]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [plan, build]
+    # The build is skipped when the pull request has done it.
+    if: "!cancelled() && !failure() && needs.plan.outputs.publish == 'true'"
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    outputs:
-      created: ${{ steps.publish.outputs.created }}
+      actions: read
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: BinaryRulezOneRing-${{ needs.build.outputs.version }}
-          path: dist
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: BinaryRulezOneRing-Mac
-          path: dist
-
-      - name: Publish if this version has no release yet
-        id: publish
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          RUN: ${{ needs.plan.outputs.run }}
+          BUILT_WINDOWS: ${{ needs.plan.outputs.windows }}
+          BUILT_MAC: ${{ needs.plan.outputs.mac }}
         run: |
-          tag="v$VERSION"
-          if gh release view "$tag" > /dev/null 2>&1; then
-            echo "Release $tag already exists: nothing to publish."
-            echo "created=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ "$BUILT_WINDOWS" = true ]; then from="$GITHUB_RUN_ID"; else from="$RUN"; fi
+          gh run download "$from" --name release-windows --dir dist
+          if [ "$BUILT_MAC" = true ]; then
+            gh release download --pattern BinaryRulezOneRing-Mac.zip --dir dist # the previous one, for a few minutes
+          else
+            gh run download "$RUN" --name release-mac --dir dist
           fi
-
           # Release notes = the matching section of CHANGELOG.md (required).
           awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
-            echo "::error::CHANGELOG.md has no section '## [$VERSION]'. Add one before bumping the version."
-            exit 1
-          fi
           cat >> notes.md <<EOF
 
           ---
@@ -163,34 +176,33 @@ jobs:
           EOF
           (cd dist && sha256sum BinaryRulezOneRing-Mac.zip >> SHA256SUMS.txt && sed -i 's/\r$//' SHA256SUMS.txt && cat SHA256SUMS.txt)
 
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "BinaryRulezOneRing $VERSION" --notes-file notes.md
-          echo "created=true" >> "$GITHUB_OUTPUT"
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "BinaryRulezOneRing $VERSION" --notes-file notes.md
 
-  verify-release:
-    name: Verify one-line install of the release
-    needs: [build, release]
-    if: needs.release.outputs.created == 'true'
-    runs-on: windows-latest
+      - name: Check what everyone downloads
+        run: build/check-release.sh
+
+  release-mac:
+    name: Add the Mac app
+    needs: [plan, mac, release]
+    if: needs.plan.outputs.publish == 'true' && needs.plan.outputs.mac == 'true' && !cancelled() && needs.mac.result == 'success' && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install with the documented command (Windows PowerShell 5.1)
-        shell: powershell
+      - name: Replace the previous one
         env:
-          ONERING_NO_LAUNCH: '1'
-        run: irm https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.ps1 | iex
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.plan.outputs.version }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name release-mac --dir dist
+          gh release download "$TAG" --pattern SHA256SUMS.txt --dir dist
+          cd dist
+          sed -i '/BinaryRulezOneRing-Mac.zip/d' SHA256SUMS.txt
+          sha256sum BinaryRulezOneRing-Mac.zip >> SHA256SUMS.txt
+          gh release upload "$TAG" BinaryRulezOneRing-Mac.zip SHA256SUMS.txt --clobber
 
-      - name: Check the installation, start, uninstall
-        shell: pwsh
-        run: ./build/smoke-test.ps1 -ExpectedVersion ${{ needs.build.outputs.version }}
-
-  verify-mac-release:
-    name: Verify one-line install of the release on macOS
-    needs: release
-    if: needs.release.outputs.created == 'true'
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - run: mac/scripts/smoke-test.sh
+      - name: Check what everyone downloads
+        run: build/check-release.sh
