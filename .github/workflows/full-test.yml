@@ -1,15 +1,15 @@
 name: Full test
 
 # Installs, starts and removes every published app, for real, and installs the published ring with the documented commands.
-# Every Monday, by hand, and when what installs the apps has changed. A release does not wait for it.
+# Every Monday, by hand, and on main when what installs the apps has changed. A release does not wait for it.
 
 on:
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
-  pull_request:
+  push:
+    branches: [main]
     paths:
-      - .github/workflows/full-test.yml
       - apps.json
       - install.ps1
       - install.sh

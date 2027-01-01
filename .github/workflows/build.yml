@@ -2,6 +2,8 @@ name: Build
 
 # Pull request: a quick build and test on Windows and on a Mac. The result is kept.
 # Merge: when <Version> in Directory.Build.props has no release yet, what the pull request has built and tested is published as it is.
+# GitHub can take a quarter of an hour to lend a Mac. Windows does not wait for it: the release then starts with the Mac app
+# of the previous one, which the new one replaces as soon as it is built and tested.
 # The long tests, which install every published app for real, are in full-test.yml.
 
 on:
@@ -25,8 +27,11 @@ jobs:
     name: Plan
     runs-on: ubuntu-latest
     outputs:
-      build: ${{ steps.plan.outputs.build }}
+      # true or false: to build here
+      windows: ${{ steps.plan.outputs.windows }}
+      mac: ${{ steps.plan.outputs.mac }}
       publish: ${{ steps.plan.outputs.publish }}
+      # where the rest has been built
       run: ${{ steps.plan.outputs.run }}
       version: ${{ steps.plan.outputs.version }}
     steps:
@@ -40,26 +45,30 @@ jobs:
           version="$(sed -n 's/.*<Version>\([0-9]*\.[0-9]*\.[0-9]*\)<.*/\1/p' Directory.Build.props)"
           [ -n "$version" ] || { echo "::error::No version in Directory.Build.props"; exit 1; }
           grep -qF "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section '## [$version]'."; exit 1; }
-          build=true; publish=false; run=
+          windows=true; mac=true; publish=false; run=
           if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" = push ]; then
             if gh release view "v$version" > /dev/null 2>&1; then
-              build=false
+              windows=false; mac=false
             else
               publish=true
-              # The pull request that has just been merged, if it holds exactly these files.
+              # The pull request that has just been merged, if it holds exactly these files. Its apps are kept once their tests have passed.
               head="$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // empty')"
               if [ -n "$head" ] && [ "$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha)" = "$(git rev-parse 'HEAD^{tree}')" ]; then
-                run="$(gh api "repos/$REPO/actions/workflows/build.yml/runs?head_sha=$head&event=pull_request&status=success" --jq '.workflow_runs[0].id // empty')"
+                run="$(gh api "repos/$REPO/actions/workflows/build.yml/runs?head_sha=$head&event=pull_request" --jq '.workflow_runs[0].id // empty')"
               fi
-              if [ -n "$run" ]; then build=false; fi
+              if [ -n "$run" ]; then
+                kept="$(gh api "repos/$REPO/actions/runs/$run/artifacts" --jq '.artifacts[].name')"
+                if grep -qx release-windows <<< "$kept"; then windows=false; fi
+                if grep -qx release-mac <<< "$kept"; then mac=false; fi
+              fi
             fi
           fi
-          printf '%s\n' "version=$version" "build=$build" "publish=$publish" "run=$run" | tee -a "$GITHUB_OUTPUT"
+          printf '%s\n' "version=$version" "windows=$windows" "mac=$mac" "publish=$publish" "run=$run" | tee -a "$GITHUB_OUTPUT"
 
   build:
     name: Build and test
     needs: plan
-    if: needs.plan.outputs.build == 'true'
+    if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -100,7 +109,7 @@ jobs:
   mac:
     name: Build and test on macOS
     needs: plan
-    if: needs.plan.outputs.build == 'true'
+    if: needs.plan.outputs.mac == 'true'
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -124,8 +133,8 @@ jobs:
 
   release:
     name: Publish release
-    needs: [plan, build, mac]
-    # The builds are skipped when the pull request has done them.
+    needs: [plan, build]
+    # The build is skipped when the pull request has done it.
     if: "!cancelled() && !failure() && needs.plan.outputs.publish == 'true'"
     runs-on: ubuntu-latest
     permissions:
@@ -138,10 +147,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
-          RUN: ${{ needs.plan.outputs.run || github.run_id }}
+          RUN: ${{ needs.plan.outputs.run }}
+          BUILT_WINDOWS: ${{ needs.plan.outputs.windows }}
+          BUILT_MAC: ${{ needs.plan.outputs.mac }}
         run: |
-          gh run download "$RUN" --pattern 'release-*' --dir artifacts
-          mkdir dist && mv artifacts/*/* dist/
+          if [ "$BUILT_WINDOWS" = true ]; then from="$GITHUB_RUN_ID"; else from="$RUN"; fi
+          gh run download "$from" --name release-windows --dir dist
+          if [ "$BUILT_MAC" = true ]; then
+            gh release download --pattern BinaryRulezOneRing-Mac.zip --dir dist # the previous one, for a few minutes
+          else
+            gh run download "$RUN" --name release-mac --dir dist
+          fi
           # Release notes = the matching section of CHANGELOG.md (required).
           awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > notes.md
           cat >> notes.md <<EOF
@@ -163,9 +179,30 @@ jobs:
           gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "BinaryRulezOneRing $VERSION" --notes-file notes.md
 
       - name: Check what everyone downloads
+        run: build/check-release.sh
+
+  release-mac:
+    name: Add the Mac app
+    needs: [plan, mac, release]
+    if: needs.plan.outputs.publish == 'true' && needs.plan.outputs.mac == 'true' && !cancelled() && needs.mac.result == 'success' && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Replace the previous one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.plan.outputs.version }}
         run: |
-          mkdir /tmp/check && cd /tmp/check
-          for file in SHA256SUMS.txt BinaryRulezOneRing.exe BinaryRulezOneRing-Mac.zip; do
-            curl -fsSL --retry 5 --retry-all-errors -O "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/$file"
-          done
-          sha256sum --check --ignore-missing --strict SHA256SUMS.txt
+          gh run download "$GITHUB_RUN_ID" --name release-mac --dir dist
+          gh release download "$TAG" --pattern SHA256SUMS.txt --dir dist
+          cd dist
+          sed -i '/BinaryRulezOneRing-Mac.zip/d' SHA256SUMS.txt
+          sha256sum BinaryRulezOneRing-Mac.zip >> SHA256SUMS.txt
+          gh release upload "$TAG" BinaryRulezOneRing-Mac.zip SHA256SUMS.txt --clobber
+
+      - name: Check what everyone downloads
+        run: build/check-release.sh
