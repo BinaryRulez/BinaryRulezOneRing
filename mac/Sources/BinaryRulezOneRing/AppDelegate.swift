@@ -98,11 +98,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             open: { [weak self] in self?.open($0) },
             uninstall: { [weak self] in self?.uninstallApp($0) },
             page: { NSWorkspace.shared.open($0.app.page) })))
-        content.sizingOptions = [] // the sizes below decide
+        content.sizingOptions = [] // windowWillResize decides
         window.contentView = content
-        // Only the height can be changed.
-        window.contentMinSize = NSSize(width: 600, height: 300)
-        window.contentMaxSize = NSSize(width: 600, height: 10000)
+    }
+
+    /// Only the height can be changed.
+    func windowWillResize(_ sender: NSWindow, to size: NSSize) -> NSSize {
+        NSSize(width: 600, height: max(size.height, 300 + sender.frame.height - sender.contentLayoutRect.height))
+    }
+
+    /// The green button: as high as the screen, at the same place.
+    func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame: NSRect) -> NSRect {
+        NSRect(x: window.frame.minX, y: defaultFrame.minY, width: 600, height: defaultFrame.height)
     }
 
     func windowDidResize(_ notification: Notification) {

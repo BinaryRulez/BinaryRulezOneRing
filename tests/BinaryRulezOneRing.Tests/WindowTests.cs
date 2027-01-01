@@ -90,24 +90,24 @@ namespace BinaryRulezOneRing.Tests
             var list = All(window).OfType<Panel>().Single(p => p.AutoScroll);
             var check = All(window).OfType<FlatButton>().Single(b => b.Text == "Rechercher à nouveau");
             int width = window.Width, height = window.ClientSize.Height, listHeight = list.Height, footer = height - check.Bottom;
-            int narrow = Row(window, "Split").Width;
-            foreach (int change in new[] { -150, 120 })
+            foreach (int wanted in new[] { 560, 700 }) // the screen of the test machine is not higher
             {
-                window.Size = new Size(width + 200, window.Height - window.ClientSize.Height + height + change);
+                window.Size = new Size(width + 200, window.Height - window.ClientSize.Height + wanted);
                 Application.DoEvents();
                 Assert.Equal(width, window.Width);
                 Assert.Equal(listHeight + window.ClientSize.Height - height, list.Height);
                 Assert.Equal(footer, window.ClientSize.Height - check.Bottom);
-                Assert.Equal(height + change, window.ClientSize.Height);
-                Photograph(window, "hauteur-" + zoom * 100 + "-" + change);
+                Assert.Equal(wanted, window.ClientSize.Height);
+                Photograph(window, "hauteur-" + zoom * 100 + "-" + wanted);
             }
             window.Height = 10;
             Assert.True(list.Height > Row(window, "Split").Height * 2);
 
-            using (var tall = new MainForm(ring, zoom, 2000))
+            using (var usual = new MainForm(ring, 0.5f))
+            using (var tall = new MainForm(ring, 0.5f, 1200))
             {
-                Assert.Equal((int)Math.Round(2000 * zoom), tall.ClientSize.Height);
-                Assert.True(Row(tall, "Split").Width > narrow); // everything fits: no scroll bar
+                Assert.Equal(600, tall.ClientSize.Height);
+                Assert.True(Row(tall, "Split").Width > Row(usual, "Split").Width); // everything fits: no scroll bar
             }
         }, zoom);
 
