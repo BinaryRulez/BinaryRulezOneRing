@@ -12,12 +12,12 @@ namespace BinaryRulezOneRing.UI
 {
     /// <summary>
     /// The window: what is left to install at the top, one line per app below.
-    /// Closing it only hides it; the app stays in the notification area.
+    /// Its height can be changed, to see more apps. Closing it only hides it; the app stays in the notification area.
     /// </summary>
     internal sealed class MainForm : Form
     {
         // Layout in pixels at 100 % scaling.
-        private const int W = 600, H = 640, Pad = 14, Inner = W - 2 * Pad, ListTop = 154, FooterTop = H - 42, RowHeight = 58, RowGap = 6;
+        private const int W = 600, H = 640, MinH = 340, Pad = 14, Inner = W - 2 * Pad, ListTop = 154, FooterTop = H - 42, RowHeight = 58, RowGap = 6;
 
         private readonly Ring _ring;
         private readonly float _zoom;
@@ -26,14 +26,17 @@ namespace BinaryRulezOneRing.UI
         private readonly FlatButton _installAll, _updateAll, _check;
         private readonly Panel _list;
         private readonly List<AppRow> _rows = new List<AppRow>();
-        private int _leftAt;
+        private int _leftAt, _height;
 
         /// <summary>The user wants the versions looked up again.</summary>
         public event Action CheckAsked;
+        /// <summary>The user has stretched the window: its new height, at 100 % scaling.</summary>
+        public event Action<int> HeightChosen;
         public event Action<List<AppState>> InstallAsked;
         public event Action<AppState> OpenAsked, UninstallAsked, PageAsked;
 
-        public MainForm(Ring ring, float zoom)
+        /// <param name="height">The height chosen before, at 100 % scaling, or 0.</param>
+        public MainForm(Ring ring, float zoom, int height = 0)
         {
             _ring = ring;
             _zoom = zoom;
@@ -47,7 +50,7 @@ namespace BinaryRulezOneRing.UI
             BackColor = Theme.Back;
             ForeColor = Theme.Fore;
             Font = _normal;
-            FormBorderStyle = FormBorderStyle.FixedSingle;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = MinimizeBox = false;
             StartPosition = FormStartPosition.Manual;
             DoubleBuffered = true;
@@ -64,6 +67,16 @@ namespace BinaryRulezOneRing.UI
             _checked = AddLabel(_small, Theme.Off, Pad, FooterTop, 300, 32);
             _check = Add(this, new FlatButton(zoom) { Font = _normal }, W - Pad - 180, FooterTop, 180, 32);
             _check.Click += (s, e) => CheckAsked?.Invoke();
+
+            // From here on, the list takes the height that is given to the window.
+            _list.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            _checked.Anchor = _check.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            int frame = Height - ClientSize.Height;
+            MinimumSize = new Size(Width, Px(MinH) + frame);
+            MaximumSize = new Size(Width, short.MaxValue);
+            if (height > 0) Height = Px(height) + frame;
+            _height = (int)Math.Round(ClientSize.Height / zoom);
+            _list.Resize += (s, e) => FitRows();
 
             _ring.Changed += RefreshAll;
             RefreshAll();
@@ -137,7 +150,6 @@ namespace BinaryRulezOneRing.UI
                     _rows[_rows.Count - 1].Dispose();
                     _rows.RemoveAt(_rows.Count - 1);
                 }
-                int width = Px(Inner) - (apps.Count * Px(RowHeight + RowGap) > _list.Height ? SystemInformation.VerticalScrollBarWidth : 0);
                 while (_rows.Count < apps.Count)
                 {
                     var row = new AppRow(_zoom, _bold, _normal, _small);
@@ -147,10 +159,17 @@ namespace BinaryRulezOneRing.UI
                     row.Top = _list.AutoScrollPosition.Y + _rows.Count * Px(RowHeight + RowGap);
                     _rows.Add(row);
                 }
-                foreach (var row in _rows) row.Size = new Size(width, Px(RowHeight));
+                FitRows();
                 _list.ResumeLayout();
             }
             for (int i = 0; i < apps.Count; i++) _rows[i].Show(apps[i]);
+        }
+
+        /// <summary>The scroll bar takes its place only when the apps do not all fit.</summary>
+        private void FitRows()
+        {
+            int width = Px(Inner) - (_rows.Count * Px(RowHeight + RowGap) > _list.Height ? SystemInformation.VerticalScrollBarWidth : 0);
+            foreach (var row in _rows) row.Size = new Size(width, Px(RowHeight));
         }
 
         private void Act(AppState state)
@@ -186,12 +205,36 @@ namespace BinaryRulezOneRing.UI
             if (!Visible)
             {
                 var area = Screen.PrimaryScreen.WorkingArea;
+                Height = Math.Min(Height, area.Height - 2 * Px(12)); // the screen may have changed
                 Location = new Point(Math.Max(area.Left, area.Right - Width - Px(12)), Math.Max(area.Top, area.Bottom - Height - Px(12)));
                 Show();
             }
             WindowState = FormWindowState.Normal;
             Activate();
             SetForegroundWindow(Handle);
+        }
+
+        protected override void OnResizeEnd(EventArgs e)
+        {
+            base.OnResizeEnd(e);
+            int height = (int)Math.Round(ClientSize.Height / _zoom);
+            if (height == _height) return; // only moved
+            _height = height;
+            HeightChosen?.Invoke(height);
+        }
+
+        protected override void WndProc(ref Message message)
+        {
+            base.WndProc(ref message);
+            const int HitTest = 0x84, Left = 10, Right = 11, Top = 12, TopLeft = 13, TopRight = 14, Bottom = 15, BottomLeft = 16, BottomRight = 17, Border = 18;
+            if (message.Msg != HitTest) return;
+            // The width is fixed: no resize pointer on the sides.
+            switch ((int)message.Result)
+            {
+                case Left: case Right: message.Result = (IntPtr)Border; break;
+                case TopLeft: case TopRight: message.Result = (IntPtr)Top; break;
+                case BottomLeft: case BottomRight: message.Result = (IntPtr)Bottom; break;
+            }
         }
 
         protected override void OnDeactivate(EventArgs e)

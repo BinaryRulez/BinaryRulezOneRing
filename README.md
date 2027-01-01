@@ -6,7 +6,7 @@ Un Anneau pour les installer tous : tous les utilitaires de [BinaryRulez](https:
 
 ![La fenêtre de BinaryRulezOneRing](docs/fenetre.png)
 
-- **Clic gauche** sur l'Anneau : la fenêtre.
+- **Clic gauche** sur l'Anneau : la fenêtre, réglable en hauteur.
 - **Clic droit** : les mêmes actions, directement dans le menu.
 
 ## Installer sur Windows

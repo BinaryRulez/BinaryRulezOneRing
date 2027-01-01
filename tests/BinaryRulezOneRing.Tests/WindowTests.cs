@@ -83,6 +83,34 @@ namespace BinaryRulezOneRing.Tests
             Photograph(window, "travail-" + name);
         }, zoom, language);
 
+        [Theory]
+        [InlineData(1f), InlineData(1.5f)]
+        public void Can_be_stretched_in_height(float zoom) => InWindow((window, ring, computer) =>
+        {
+            var list = All(window).OfType<Panel>().Single(p => p.AutoScroll);
+            var check = All(window).OfType<FlatButton>().Single(b => b.Text == "Rechercher à nouveau");
+            int width = window.Width, height = window.ClientSize.Height, listHeight = list.Height, footer = height - check.Bottom;
+            int narrow = Row(window, "Split").Width;
+            foreach (int change in new[] { -150, 120 })
+            {
+                window.Size = new Size(width + 200, window.Height - window.ClientSize.Height + height + change);
+                Application.DoEvents();
+                Assert.Equal(width, window.Width);
+                Assert.Equal(listHeight + window.ClientSize.Height - height, list.Height);
+                Assert.Equal(footer, window.ClientSize.Height - check.Bottom);
+                Assert.Equal(height + change, window.ClientSize.Height);
+                Photograph(window, "hauteur-" + zoom * 100 + "-" + change);
+            }
+            window.Height = 10;
+            Assert.True(list.Height > Row(window, "Split").Height * 2);
+
+            using (var tall = new MainForm(ring, zoom, 2000))
+            {
+                Assert.Equal((int)Math.Round(2000 * zoom), tall.ClientSize.Height);
+                Assert.True(Row(tall, "Split").Width > narrow); // everything fits: no scroll bar
+            }
+        }, zoom);
+
         [Fact]
         public void Offers_the_right_action() => InWindow((window, ring, computer) =>
         {

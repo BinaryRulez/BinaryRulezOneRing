@@ -57,6 +57,10 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures/
 
+      - name: TEMP pictures
+        shell: pwsh
+        run: Get-ChildItem $env:RUNNER_TEMP/pictures/hauteur-*.png | % { "PIC $($_.BaseName) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))" }
+
       - name: Smoke test (install, start, uninstall)
         shell: pwsh
         run: ./build/smoke-test.ps1 -Exe src/BinaryRulezOneRing/bin/Release/net48/BinaryRulezOneRing.exe -ExpectedVersion ${{ steps.version.outputs.version }}
@@ -95,6 +99,9 @@ jobs:
 
       - name: Build the app
         run: mac/scripts/build-app.sh
+
+      - name: TEMP pictures
+        run: mac/scripts/temp-pic.sh
 
       - name: Smoke test (install, update, uninstall)
         run: mac/scripts/smoke-test.sh dist/BinaryRulezOneRing-Mac.zip

@@ -31,7 +31,7 @@ final class ActionItem: NSMenuItem {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let ring = Ring(Catalog.listed)
     private let updates = Updates()
     private var icon: NSStatusItem!
@@ -84,24 +84,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Window
 
     private func makeWindow() {
-        window = RingWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        window = RingWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: Settings.windowHeight), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true)
         window.title = AppInfo.name
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(Theme.back)
         window.titlebarAppearsTransparent = true
-        window.collectionBehavior = .moveToActiveSpace
-        window.contentView = NSHostingView(rootView: RingView(ring: ring, actions: RingActions(
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenNone]
+        window.delegate = self
+        let content = NSHostingView(rootView: RingView(ring: ring, actions: RingActions(
             check: { [weak self] in self?.check() },
             install: { [weak self] in self?.install($0) },
             open: { [weak self] in self?.open($0) },
             uninstall: { [weak self] in self?.uninstallApp($0) },
             page: { NSWorkspace.shared.open($0.app.page) })))
+        content.sizingOptions = [] // the sizes below decide
+        window.contentView = content
+        // Only the height can be changed.
+        window.contentMinSize = NSSize(width: 600, height: 300)
+        window.contentMaxSize = NSSize(width: 600, height: 10000)
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        if window.isVisible { Settings.windowHeight = window.contentLayoutRect.height } // else the screen has decided, not the user
     }
 
     /// Under the menu bar, on the side of the icon.
     private func showWindow() {
         if !window.isVisible, let area = (icon.button?.window?.screen ?? NSScreen.main)?.visibleFrame {
+            let title = window.frame.height - window.contentLayoutRect.height
+            window.setContentSize(NSSize(width: 600, height: min(max(Settings.windowHeight, 300), area.height - title - 16)))
             window.setFrameTopLeftPoint(NSPoint(x: area.maxX - window.frame.width - 12, y: area.maxY - 8))
         }
         NSApp.activate(ignoringOtherApps: true)

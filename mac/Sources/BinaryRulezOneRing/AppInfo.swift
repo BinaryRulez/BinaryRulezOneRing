@@ -70,6 +70,11 @@ enum Settings {
         get { store.object(forKey: "autoUpdate") as? Bool ?? true }
         set { store.set(newValue, forKey: "autoUpdate") }
     }
+    /// The height chosen for the window.
+    static var windowHeight: Double {
+        get { store.object(forKey: "windowHeight") as? Double ?? 500 }
+        set { store.set(newValue, forKey: "windowHeight") }
+    }
     /// The window opens by itself the first time.
     static var alreadySeen: Bool {
         get { store.bool(forKey: "alreadySeen") }
