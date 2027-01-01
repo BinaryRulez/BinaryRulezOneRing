@@ -93,7 +93,8 @@ enum Discovery {
 
     private static var last: [MacApp] = []
     /// The last search could not be done.
-    private(set) static var failed = false
+    static var failed: Bool { failure != nil }
+    private(set) static var failure: Error?
 
     static func find(known: CatalogFile, get: @escaping (URL) async throws -> Data) async -> [MacApp] {
         let skip = Set(known.macApps.map { $0.id.lowercased() } + [AppInfo.name.lowercased()])
@@ -105,8 +106,8 @@ enum Discovery {
                 if let app = try await examine(repository, known.apps.first { $0.id.lowercased() == repository.name.lowercased() }, get) { found.append(app) }
             }
             last = found
-            failed = false
-        } catch { failed = true } // what was found before is kept
+            failure = nil
+        } catch { failure = error } // what was found before is kept
         return last.filter { !skip.contains($0.id.lowercased()) }
     }
 

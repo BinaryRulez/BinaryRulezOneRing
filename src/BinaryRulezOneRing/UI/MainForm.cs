@@ -71,10 +71,9 @@ namespace BinaryRulezOneRing.UI
             // From here on, the list takes the height that is given to the window.
             _list.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             _checked.Anchor = _check.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            int frame = Height - ClientSize.Height;
-            MinimumSize = new Size(Width, Px(MinH) + frame);
-            MaximumSize = new Size(Width, short.MaxValue);
-            if (height > 0) Height = Px(height) + frame;
+            MinimumSize = SizeFromClientSize(new Size(Px(W), Px(MinH)));
+            MaximumSize = new Size(MinimumSize.Width, short.MaxValue);
+            if (height > 0) Height = SizeFromClientSize(new Size(Px(W), Px(height))).Height;
             _height = (int)Math.Round(ClientSize.Height / zoom);
             _list.Resize += (s, e) => FitRows();
 
