@@ -83,6 +83,8 @@ mac/scripts/build-app.sh
 (cd mac && swift test)
 ```
 
-L'icône est dessinée par `tools/make-icon.py`. Une nouvelle version est publiée quand `<Version>` change dans `Directory.Build.props` sur `main`, avec sa section dans `CHANGELOG.md`.
+L'icône est dessinée par `tools/make-icon.py`. Une nouvelle version est publiée quand `<Version>` change dans `Directory.Build.props` sur `main`, avec sa section dans `CHANGELOG.md` : ce que la pull request a compilé et testé est publié tel quel.
+
+Le test complet, qui installe vraiment tous les utilitaires sur Windows et sur Mac, tourne chaque lundi et quand le code qui installe change.
 
 Licence MIT. Projet de fan, sans lien avec les ayants droit du Seigneur des Anneaux.
