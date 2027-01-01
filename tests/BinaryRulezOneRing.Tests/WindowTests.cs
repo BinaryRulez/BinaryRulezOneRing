@@ -101,13 +101,13 @@ namespace BinaryRulezOneRing.Tests
                 Photograph(window, "hauteur-" + zoom * 100 + "-" + wanted);
             }
             window.Height = 10;
-            Assert.True(list.Height > Row(window, "Split").Height * 2);
+            Assert.InRange(list.Height, Row(window, "Split").Height * 2, height);
 
             using (var usual = new MainForm(ring, 0.5f))
             using (var tall = new MainForm(ring, 0.5f, 1200))
             {
                 Assert.Equal(600, tall.ClientSize.Height);
-                Assert.True(Row(tall, "Split").Width > Row(usual, "Split").Width); // everything fits: no scroll bar
+                Assert.InRange(Row(tall, "Split").Width, Row(usual, "Split").Width + 1, 300); // everything fits: no scroll bar
             }
         }, zoom);
 

@@ -30,9 +30,12 @@ if [ -n "${1:-}" ]; then
   export ONERING_ZIP="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
   /bin/bash install.sh
 else
-  curl -fsSL "https://raw.githubusercontent.com/BinaryRulez/BinaryRulezOneRing/${GITHUB_SHA:-main}/install.sh" | /bin/bash
+  curl -fsSL "https://raw.githubusercontent.com/BinaryRulez/BinaryRulezOneRing/main/install.sh" | /bin/bash
 fi
 expected="$(sed -n 's/.*<Version>\([0-9.]*\)<.*/\1/p' Directory.Build.props)"
+if [ -z "${1:-}" ]; then # the published version may be older than these sources
+  expected="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/BinaryRulez/BinaryRulezOneRing/releases/latest | sed 's/.*\/v//')"
+fi
 [ "$(defaults read "${APP}/Contents/Info" CFBundleShortVersionString)" = "${expected}" ] || fail "The installed version is not ${expected}"
 wait_for runs || fail "The ring does not run after the installation"
 sleep 3; runs || fail "The ring stopped"
